@@ -1,0 +1,48 @@
+name: Remote Plugin Compiler
+on:
+  workflow_dispatch:
+    inputs:
+      plugin_name:
+        description: 'Name of the plugin'
+        required: true
+      java_code:
+        description: 'The raw Java code'
+        required: true
+      plugin_yml:
+        description: 'The plugin.yml content'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Create Project Structure
+        run: |
+          mkdir -p src/main/java/com/aura
+          mkdir -p src/main/resources
+          echo "${{ github.event.inputs.java_code }}" > src/main/java/com/aura/Main.java
+          echo "${{ github.event.inputs.plugin_yml }}" > src/main/resources/plugin.yml
+
+      - name: Compile and Package
+        run: |
+          # Download Paper API dependency
+          mkdir libs
+          curl -L -o libs/paper-api.jar https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/1.21.1-R0.1-SNAPSHOT/paper-api-1.21.1-R0.1-20240920.082728-56.jar
+          
+          # Compile
+          javac -cp "libs/paper-api.jar" -d . src/main/java/com/aura/Main.java
+          
+          # Build JAR
+          jar cvf "${{ github.event.inputs.plugin_name }}.jar" com/ plugin.yml
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.plugin_name }}
+          path: "*.jar"
